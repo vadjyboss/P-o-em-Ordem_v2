@@ -96,7 +96,11 @@ service cloud.firestore {
     }
 
     match /delivery_notes/{noteId} {
-      allow get, list: if isOwnerResource();
+      allow get: if isValidId(noteId) && isAuthed() && (
+        (resource == null && noteId.size() > request.auth.uid.size() && noteId[0:request.auth.uid.size() + 1] == request.auth.uid + '_')
+        || (resource != null && resource.data.ownerId == request.auth.uid)
+      );
+      allow list: if isOwnerResource();
       allow create: if isValidId(noteId)
         && isOwnerCreate()
         && request.resource.data.code is string
@@ -110,7 +114,11 @@ service cloud.firestore {
     }
 
     match /counters/{counterId} {
-      allow get, list: if isOwnerResource();
+      allow get: if isValidId(counterId) && isAuthed() && (
+        counterId == request.auth.uid
+        || (resource != null && resource.data.ownerId == request.auth.uid)
+      );
+      allow list: if isOwnerResource();
       allow create: if isValidId(counterId)
         && isOwnerCreate()
         && request.resource.data.guiaSeq is number;
