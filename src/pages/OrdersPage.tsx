@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   ClipboardList,
@@ -17,7 +18,7 @@ import {
 import { DeliveryNotePrintModal } from '../components/DeliveryNotePrintModal';
 import { OrderFormModal } from '../components/OrderFormModal';
 import { useAuth } from '../contexts/AuthContext';
-import { canEmitDeliveryNote } from '../domain/deliveryNotes';
+import { canEmitDeliveryNote, formatDateTimeCV } from '../domain/deliveryNotes';
 import {
   canEditOrderQuantities,
   filterOrders,
@@ -55,7 +56,13 @@ function addDaysISO(isoDate: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function StatusIndicator({ status }: { status: OrderStatus }) {
+function StatusIndicator({
+  status,
+  hasDivergence,
+}: {
+  status: OrderStatus;
+  hasDivergence?: boolean;
+}) {
   if (status === 'rascunho') {
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-600 whitespace-nowrap shrink-0">
@@ -80,8 +87,16 @@ function StatusIndicator({ status }: { status: OrderStatus }) {
       </span>
     );
   }
+  if (hasDivergence) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 whitespace-nowrap shrink-0">
+        <AlertTriangle className="w-3.5 h-3.5" />
+        <span>Entregue c/ divergência</span>
+      </span>
+    );
+  }
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-stone-800 whitespace-nowrap shrink-0">
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 whitespace-nowrap shrink-0">
       <PackageCheck className="w-3.5 h-3.5" />
       <span>{ORDER_STATUS_LABELS[status]}</span>
     </span>
@@ -454,7 +469,7 @@ export function OrdersPage() {
                         </h2>
                       </div>
 
-                      <StatusIndicator status={order.status} />
+                      <StatusIndicator status={order.status} hasDivergence={order.hasDivergence} />
                     </div>
 
                     <p className="text-sm text-stone-600">
@@ -464,6 +479,15 @@ export function OrdersPage() {
 
                     {order.notes && (
                       <p className="text-xs text-stone-500 italic line-clamp-2">{order.notes}</p>
+                    )}
+
+                    {order.status === 'entregue' && order.receivedBy && (
+                      <p className="text-xs text-stone-500">
+                        Recebido por <strong>{order.receivedBy}</strong> ·{' '}
+                        <span className="font-mono-tabular">
+                          {formatDateTimeCV(order.receivedAt)}
+                        </span>
+                      </p>
                     )}
 
                     <div className="flex items-baseline justify-between pt-1">

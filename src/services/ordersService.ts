@@ -336,3 +336,82 @@ export async function confirmOrder(uid: string, orderId: string): Promise<void> 
     handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`, payload);
   }
 }
+
+export interface CompleteDeliveryInput {
+  items: OrderItem[];
+  hasDivergence: boolean;
+  receivedBy: string;
+  receivedAt: string;
+  signature?: string;
+}
+
+export async function completeOrderDelivery(
+  orderId: string,
+  input: CompleteDeliveryInput
+): Promise<{ queuedOffline: boolean }> {
+  const cleanItems: OrderItem[] = input.items.slice(0, 40).map((it) => {
+    const delivered =
+      it.deliveredQty !== null && it.deliveredQty !== undefined
+        ? Number(it.deliveredQty)
+        : Number(it.qty);
+    const note = delivered !== Number(it.qty) ? (it.divergenceNote ?? '').trim() : '';
+    return {
+      productId: it.productId,
+      productName: it.productName,
+      category: it.category,
+      unit: it.unit,
+      unitPrice: Number(it.unitPrice),
+      qty: Number(it.qty),
+      deliveredQty: delivered,
+      divergenceNote: note,
+    };
+  });
+
+  const payload = {
+    items: cleanItems,
+    status: 'entregue' as const,
+    hasDivergence: Boolean(input.hasDivergence),
+    receivedBy: input.receivedBy.trim(),
+    receivedAt: input.receivedAt,
+    signature: input.signature || '',
+    updatedAt: serverTimestamp(),
+  };
+
+  let settled = false;
+  let timedOut = false;
+  const writePromise = updateDoc(doc(db, 'orders', orderId), payload)
+    .then(() => {
+      settled = true;
+    })
+    .catch((error) => {
+      settled = true;
+      if (timedOut) {
+        console.error('Erro Firestore ao sincronizar entrega:', {
+          colecao: `orders/${orderId}`,
+          operacao: OperationType.UPDATE,
+          erro: error instanceof Error ? error.message : String(error),
+          payload: import.meta.env.DEV ? payload : '[oculto em produção]',
+        });
+        return;
+      }
+      handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`, payload);
+    });
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    timedOut = true;
+    return { queuedOffline: true };
+  }
+
+  await Promise.race([
+    writePromise,
+    new Promise<void>((resolve) =>
+      setTimeout(() => {
+        timedOut = true;
+        resolve();
+      }, 2000)
+    ),
+  ]);
+
+  return { queuedOffline: !settled };
+}
+

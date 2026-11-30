@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Copy,
   Info,
@@ -11,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { formatDateTimeCV } from '../domain/deliveryNotes';
 import {
   buildItemsFromPreviousOrder,
   buildItemsFromStandardLines,
@@ -583,10 +585,16 @@ export function OrderFormModal({
               <div className="divide-y divide-stone-100 border border-stone-200 rounded-2xl overflow-hidden">
                 {items.map((item) => {
                   const subtotal = calculateOrderItemSubtotal(item.qty, item.unitPrice);
+                  const isDelivered = editingOrder?.status === 'entregue';
+                  const deliveredQty = item.deliveredQty ?? item.qty;
+                  const itemDivergent = isDelivered && deliveredQty !== item.qty;
+
                   return (
                     <div
                       key={item.productId}
-                      className="p-3.5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        itemDivergent ? 'bg-red-50/60' : 'bg-white'
+                      }`}
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-stone-900 truncate">
@@ -595,6 +603,18 @@ export function OrderFormModal({
                         <p className="text-xs text-stone-500 font-mono-tabular">
                           {item.category} · {formatCVE(item.unitPrice)} / {item.unit}
                         </p>
+                        {isDelivered && (
+                          <p
+                            className={`text-xs mt-1 font-mono-tabular ${
+                              itemDivergent ? 'text-red-800 font-semibold' : 'text-emerald-800'
+                            }`}
+                          >
+                            Entregue: {deliveredQty} {item.unit}
+                            {itemDivergent && item.divergenceNote
+                              ? ` · Motivo: ${item.divergenceNote}`
+                              : ''}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between sm:justify-end gap-2.5">
@@ -656,6 +676,50 @@ export function OrderFormModal({
               </div>
             )}
           </div>
+
+          {editingOrder?.status === 'entregue' && (
+            <div
+              className={`rounded-2xl border p-4 space-y-2.5 ${
+                editingOrder.hasDivergence
+                  ? 'border-red-200 bg-red-50/70 text-red-950'
+                  : 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                {editingOrder.hasDivergence ? (
+                  <>
+                    <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                    <span>Conferência registada com divergência</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <span>Conferência de entrega sem divergências</span>
+                  </>
+                )}
+              </div>
+              <p className="text-xs">
+                Recebido por: <strong>{editingOrder.receivedBy || '—'}</strong> ·{' '}
+                <span className="font-mono-tabular">
+                  {formatDateTimeCV(editingOrder.receivedAt)}
+                </span>
+              </p>
+              {editingOrder.signature && (
+                <div className="pt-1">
+                  <span className="block text-[11px] font-medium opacity-80 mb-1">
+                    Assinatura recolhida:
+                  </span>
+                  <div className="inline-block bg-white border border-stone-200 rounded-xl p-2">
+                    <img
+                      src={editingOrder.signature}
+                      alt={`Assinatura de ${editingOrder.receivedBy}`}
+                      className="max-h-24 w-auto"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Observações */}
           <div>

@@ -4,11 +4,11 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
 import { ClientsPage } from './pages/ClientsPage';
+import { DeliveriesPage } from './pages/DeliveriesPage';
 import { DeliveryNotesPage } from './pages/DeliveryNotesPage';
 import { LoginPage } from './pages/LoginPage';
 import { MorePage } from './pages/MorePage';
 import { OrdersPage } from './pages/OrdersPage';
-import { DeliveriesPlaceholderPage } from './pages/PlaceholderPages';
 import { ProductionPage } from './pages/ProductionPage';
 import { ProductsPage } from './pages/ProductsPage';
 
@@ -56,7 +56,7 @@ export default function App() {
               path="/entregas"
               element={
                 <ProtectedShell>
-                  <DeliveriesPlaceholderPage />
+                  <DeliveriesPage />
                 </ProtectedShell>
               }
             />
