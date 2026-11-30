@@ -1,0 +1,156 @@
+// ======== PASSO 1: colar estas funcoes ANTES da linha "// --- Collection Rules ---" ========
+
+    // --- Validadores leves para UPDATE de deliveries ---
+    // Em vez de revalidar os 39 campos a cada atualizacao (isValidDelivery),
+    // valida-se so o que pode mudar. Os restantes campos ficam protegidos por
+    // affectedKeys().hasOnly([...]) e foram validados na criacao.
+    function isValidDeliveryAuditGrowthLight(inc, ex) {
+      return inc.auditTrail is list
+        && inc.auditTrail.size() >= 1
+        && inc.auditTrail.size() <= 30
+        && inc.auditTrail[0] is string
+        && (
+          (ex.auditTrail.size() < 30 && inc.auditTrail.size() > ex.auditTrail.size())
+          || (
+            ex.auditTrail.size() == 30
+            && inc.auditTrail.size() == 30
+            && inc.auditTrail[0] != ex.auditTrail[0]
+          )
+        );
+    }
+
+    function isValidDeliveryDistributorFields(inc) {
+      return inc.notes is string
+        && inc.notes.size() <= 500
+        && inc.distributorName is string
+        && inc.distributorName.size() >= 2
+        && inc.distributorName.size() <= 120
+        && isValidId(inc.distributorId);
+    }
+
+    function isValidDeliveryOutcomeFields(inc, ex) {
+      return inc.deliveredAt is string
+        && inc.deliveredAt.size() >= 10
+        && inc.deliveredAt.size() <= 40
+        && inc.receivedBy is string
+        && inc.receivedBy.size() <= 120
+        && inc.hasDivergence is bool
+        && inc.divergenceSummary is string
+        && inc.divergenceSummary.size() <= 300
+        && inc.overLimitAuthorized is bool
+        && inc.overLimitJustification is string
+        && inc.overLimitJustification.size() <= 300
+        && (!inc.overLimitAuthorized || inc.overLimitJustification.size() >= 5)
+        && inc.totalDeliveredQty is number
+        && inc.totalDeliveredQty >= 0
+        && inc.totalDeliveredQty <= 10000000
+        && inc.totalPendingQty is number
+        && inc.totalPendingQty >= 0
+        && inc.totalPendingQty <= 10000000
+        && (inc.totalDeliveredQty <= ex.totalDispatchedQty || inc.overLimitAuthorized == true)
+        && (
+          inc.status == 'entrega_parcial'
+          || (
+            inc.receivedBy.size() >= 2
+            && (
+              (
+                inc.status == 'entregue'
+                && inc.hasDivergence == false
+                && inc.totalPendingQty == 0
+                && inc.overLimitAuthorized == false
+              ) || (
+                inc.status == 'entregue_com_divergencia'
+                && inc.hasDivergence == true
+                && inc.divergenceSummary.size() >= 3
+              )
+            )
+          )
+        );
+    }
+
+    function isDeliveryDeparture(inc, ex) {
+      return ex.status == 'preparacao'
+        && inc.status == 'em_distribuicao'
+        && inc.departedAt is string
+        && inc.departedAt.size() >= 10
+        && inc.departedAt.size() <= 40
+        && isValidDeliveryDistributorFields(inc)
+        && inc.diff(ex).affectedKeys().hasOnly([
+          'distributorId', 'distributorName', 'departedAt', 'notes',
+          'status', 'auditTrail', 'updatedAt'
+        ]);
+    }
+
+    function isDeliveryOutcome(inc, ex) {
+      return ex.status in ['em_distribuicao', 'entrega_parcial']
+        && isValidDeliveryDistributorFields(inc)
+        && isValidDeliveryOutcomeFields(inc, ex)
+        && inc.diff(ex).affectedKeys().hasOnly([
+          'distributorId', 'distributorName', 'status', 'deliveredAt', 'receivedBy',
+          'notes', 'hasDivergence', 'divergenceSummary', 'overLimitAuthorized',
+          'overLimitJustification', 'totalDeliveredQty', 'totalPendingQty',
+          'auditTrail', 'updatedAt'
+        ]);
+    }
+
+    function isDeliveryInterruption(inc, ex) {
+      return ex.status in ['preparacao', 'em_distribuicao', 'entrega_parcial']
+        && inc.status == 'distribuicao_interrompida'
+        && inc.interruptionReason is string
+        && inc.interruptionReason.size() >= 5
+        && inc.interruptionReason.size() <= 300
+        && inc.notes is string
+        && inc.notes.size() <= 500
+        && inc.diff(ex).affectedKeys().hasOnly([
+          'status', 'interruptionReason', 'notes', 'auditTrail', 'updatedAt'
+        ]);
+    }
+
+    function isDeliveryCorrection(inc, ex) {
+      return ex.status in ['entregue', 'entregue_com_divergencia']
+        && isValidDeliveryOutcomeFields(inc, ex)
+        && inc.notes is string
+        && inc.notes.size() <= 500
+        && inc.correctionCount is number
+        && inc.correctionCount == ex.correctionCount + 1
+        && inc.correctionCount <= 100
+        && inc.lastCorrectedBy is string
+        && inc.lastCorrectedBy.size() >= 2
+        && inc.lastCorrectedBy.size() <= 120
+        && inc.lastCorrectedAt is string
+        && inc.lastCorrectedAt.size() >= 10
+        && inc.lastCorrectedAt.size() <= 40
+        && inc.lastCorrectionReason is string
+        && inc.lastCorrectionReason.size() >= 5
+        && inc.lastCorrectionReason.size() <= 300
+        && inc.diff(ex).affectedKeys().hasOnly([
+          'status', 'deliveredAt', 'receivedBy', 'notes', 'hasDivergence',
+          'divergenceSummary', 'overLimitAuthorized', 'overLimitJustification',
+          'totalDeliveredQty', 'totalPendingQty', 'correctionCount',
+          'lastCorrectedBy', 'lastCorrectedAt', 'lastCorrectionReason',
+          'auditTrail', 'updatedAt'
+        ]);
+    }
+
+    function isValidDeliveryUpdate(inc, ex) {
+      return ex.ownerId == request.auth.uid
+        && ex.status != 'distribuicao_interrompida'
+        && inc.ownerId == ex.ownerId
+        && inc.createdAt == ex.createdAt
+        && inc.isTestData == ex.isTestData
+        && inc.updatedAt == request.time
+        && isValidDeliveryAuditGrowthLight(inc, ex)
+        && (
+          isDeliveryDeparture(inc, ex)
+          || isDeliveryOutcome(inc, ex)
+          || isDeliveryInterruption(inc, ex)
+          || isDeliveryCorrection(inc, ex)
+        );
+    }
+
+// ======== PASSO 2: em match /deliveries/{deliveryId}, substituir TODO o bloco "allow update" por: ========
+
+      allow update: if isEmailVerified()
+        && isValidId(deliveryId)
+        && isValidDeliveryUpdate(request.resource.data, resource.data);
+

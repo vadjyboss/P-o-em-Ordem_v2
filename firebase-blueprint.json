@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Cliente",
+      "description": "Cliente da padaria/distribuidora (fixo ou ocasional).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID do utilizador proprietário" },
+        "code": { "type": "string", "maxLength": 20 },
+        "name": { "type": "string", "maxLength": 120 },
+        "nif": { "type": "string", "maxLength": 20 },
+        "contact": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 200 },
+        "route": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["fixo", "ocasional"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "contact", "address", "route", "type", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Produto",
+      "description": "Artigo de padaria ou pastelaria.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "code": { "type": "string", "maxLength": 20 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Pão Tradicional", "Pão de Forma", "Pão Especial", "Pastelaria"] },
+        "unit": { "type": "string", "enum": ["unidade", "kg", "tabuleiro"] },
+        "unitPrice": { "type": "number" },
+        "active": { "type": "boolean" },
+        "erpRef": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "category", "unit", "unitPrice", "active", "createdAt", "updatedAt"]
+    },
+    "StandardLine": {
+      "title": "Linha Padrão",
+      "description": "Quantidade habitual de um produto para um cliente.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "clientId": { "type": "string" },
+        "productId": { "type": "string" },
+        "qty": { "type": "number" },
+        "weekday": { "type": "string", "description": "0 a 6, ou 'todos'" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "clientId", "productId", "qty", "weekday", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Encomenda",
+      "description": "Encomenda de cliente com itens embebidos.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "code": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "route": { "type": "string" },
+        "deliveryDate": { "type": "string" },
+        "shift": { "type": "string", "enum": ["manha", "tarde"] },
+        "status": { "type": "string", "enum": ["rascunho", "confirmada", "em_distribuicao", "entregue"] },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "notes": { "type": "string" },
+        "hasDivergence": { "type": "boolean" },
+        "receivedBy": { "type": "string" },
+        "receivedAt": { "type": "string" },
+        "signature": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "clientId", "clientName", "route", "deliveryDate", "shift", "status", "items", "total", "hasDivergence", "createdAt", "updatedAt"]
+    },
+    "DeliveryNote": {
+      "title": "Guia de Remessa",
+      "description": "Documento de guia de remessa emitido a partir de uma encomenda confirmada.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "code": { "type": "string" },
+        "orderId": { "type": "string" },
+        "orderCode": { "type": "string" },
+        "clientSnapshot": { "type": "object" },
+        "items": { "type": "array" },
+        "issuedAt": { "type": "string" },
+        "issuedBy": { "type": "string" },
+        "motive": { "type": "string" },
+        "status": { "type": "string", "enum": ["emitida", "anulada"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "orderId", "orderCode", "clientSnapshot", "items", "issuedAt", "issuedBy", "motive", "status", "createdAt", "updatedAt"]
+    },
+    "Counter": {
+      "title": "Contador",
+      "description": "Contador sequencial por utilizador para numeração de guias.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "guiaSeq": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "guiaSeq", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Coleção de clientes por utilizador"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Coleção de produtos por utilizador"
+    },
+    "/standard_lines/{lineId}": {
+      "schema": { "$ref": "#/entities/StandardLine" },
+      "description": "Quantidades habituais por cliente e produto"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Encomendas com linhas embebidas"
+    },
+    "/delivery_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/DeliveryNote" },
+      "description": "Guias de remessa emitidas"
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Contadores sequenciais por utilizador"
+    }
+  }
+}

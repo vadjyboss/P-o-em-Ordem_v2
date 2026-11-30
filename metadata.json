@@ -1,0 +1,6 @@
+{
+  "name": "Pão em Ordem",
+  "description": "Gestão operacional de padaria e distribuição em Cabo Verde: encomendas, produção, guias de remessa e entregas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

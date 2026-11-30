@@ -1,0 +1,123 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Bloqueio por defeito
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isAuthed() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128;
+    }
+
+    function isOwnerResource() {
+      return isAuthed() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isOwnerCreate() {
+      return isAuthed()
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function isOwnerUpdate() {
+      return isAuthed()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    match /clients/{clientId} {
+      allow get, list: if isOwnerResource();
+      allow create: if isValidId(clientId)
+        && isOwnerCreate()
+        && request.resource.data.code is string
+        && request.resource.data.name is string
+        && request.resource.data.active is bool;
+      allow update: if isValidId(clientId)
+        && isOwnerUpdate()
+        && request.resource.data.code is string
+        && request.resource.data.name is string
+        && request.resource.data.active is bool;
+      allow delete: if isValidId(clientId) && isOwnerResource();
+    }
+
+    match /products/{productId} {
+      allow get, list: if isOwnerResource();
+      allow create: if isValidId(productId)
+        && isOwnerCreate()
+        && request.resource.data.code is string
+        && request.resource.data.name is string
+        && request.resource.data.unitPrice is number
+        && request.resource.data.active is bool;
+      allow update: if isValidId(productId)
+        && isOwnerUpdate()
+        && request.resource.data.code is string
+        && request.resource.data.name is string
+        && request.resource.data.unitPrice is number
+        && request.resource.data.active is bool;
+      allow delete: if isValidId(productId) && isOwnerResource();
+    }
+
+    match /standard_lines/{lineId} {
+      allow get, list: if isOwnerResource();
+      allow create: if isValidId(lineId)
+        && isOwnerCreate()
+        && request.resource.data.clientId is string
+        && request.resource.data.productId is string
+        && request.resource.data.qty is number;
+      allow update: if isValidId(lineId)
+        && isOwnerUpdate()
+        && request.resource.data.clientId is string
+        && request.resource.data.productId is string
+        && request.resource.data.qty is number;
+      allow delete: if isValidId(lineId) && isOwnerResource();
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if isOwnerResource();
+      allow create: if isValidId(orderId)
+        && isOwnerCreate()
+        && request.resource.data.clientId is string
+        && request.resource.data.deliveryDate is string
+        && request.resource.data.status is string
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 40;
+      allow update: if isValidId(orderId)
+        && isOwnerUpdate()
+        && request.resource.data.status is string
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 40;
+      allow delete: if isValidId(orderId) && isOwnerResource();
+    }
+
+    match /delivery_notes/{noteId} {
+      allow get, list: if isOwnerResource();
+      allow create: if isValidId(noteId)
+        && isOwnerCreate()
+        && request.resource.data.code is string
+        && request.resource.data.orderId is string
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 40;
+      allow update: if isValidId(noteId)
+        && isOwnerUpdate()
+        && request.resource.data.status is string;
+      allow delete: if isValidId(noteId) && isOwnerResource();
+    }
+
+    match /counters/{counterId} {
+      allow get, list: if isOwnerResource();
+      allow create: if isValidId(counterId)
+        && isOwnerCreate()
+        && request.resource.data.guiaSeq is number;
+      allow update: if isValidId(counterId)
+        && isOwnerUpdate()
+        && request.resource.data.guiaSeq is number;
+      allow delete: if isValidId(counterId) && isOwnerResource();
+    }
+  }
+}
