@@ -437,28 +437,8 @@ Este projeto é distribuído sob a licença **MIT** (ver ficheiro [`LICENSE`](./
 
 ---
 
-## 7. Configuração e Segurança Firebase (`firebase-applet-config.json`)
 
-O ficheiro `firebase-applet-config.json` encontra-se versionado no repositório porque a `apiKey` do Firebase Web SDK **não é uma credencial secreta privada** — é um identificador público do projeto usado pelo navegador para comunicar com os serviços Firebase. A proteção efetiva dos dados é garantida pela autenticação Google (`email_verified == true`) e pelas regras de segurança em `firestore.rules`.
-
-Para endurecer o projeto antes de avançar para ambiente com clientes reais, devem ser aplicadas **duas camadas adicionais** na consola Google Cloud / Firebase:
-
-1. **Restrição da Chave API Web (Google Cloud Console → APIs & Services → Credentials)**:
-   - **Restrições de aplicação (HTTP referrers)**: limitar a `apiKey` exclusivamente aos domínios autorizados da aplicação:
-     - `https://ais-dev-gyjswe4dy2yt44qadh2cbt-683289732667.europe-west3.run.app/*`
-     - `https://ais-pre-gyjswe4dy2yt44qadh2cbt-683289732667.europe-west3.run.app/*`
-     - `http://localhost:3000/*` *(apenas durante desenvolvimento local)*
-     - Domínio final de produção (ex.: `https://app.paoemordem.cv/*`)
-   - **Restrições de API**: restringir a chave apenas às APIs estritamente usadas (`Identity Toolkit API`, `Token Service API`, `Cloud Firestore API` e `Firebase App Check API`).
-
-2. **Ativação do Firebase App Check (Firebase Console → App Check)**:
-   - Registar a aplicação web com **reCAPTCHA v3** (ou reCAPTCHA Enterprise) e ativar a imposição (*Enforce*) para **Cloud Firestore** e **Firebase Authentication**.
-   - Configurar a chave pública do site na variável de ambiente `VITE_FIREBASE_APPCHECK_SITE_KEY` (documentada em `.env.example`) ou no campo `recaptchaSiteKey` de `firebase-applet-config.json`.
-   - O ficheiro `src/lib/firebase.ts` já está preparado para inicializar `initializeAppCheck` automaticamente assim que a chave estiver definida, sem interromper o funcionamento em pré-visualização enquanto não for configurada.
-
----
-
-## 8. Modelo de Negócio (Business Model Canvas)
+## 7. Modelo de Negócio (Business Model Canvas)
 
 ### Quem Paga, Preços, Custos e Alternativas
 
