@@ -435,6 +435,70 @@ Este projeto é distribuído sob a licença **MIT** (ver ficheiro [`LICENSE`](./
 | **Nereida Ferreira** | Produção, Impressão A4 & Entregas Offline | Painel de Produção, layout de impressão A4 das Guias de Remessa, ecrã do estafeta com canvas de assinatura e persistência local offline (`localStorage` + cache Firestore). |
 | **Maria, Nereida & Fraderson** | QA, Testes, Modelo de Negócio & Pitch | Validação E2E de ponta a ponta, testes automatizados com Vitest, estruturação do Business Model Canvas para o mercado cabo-verdiano e preparação do pitch. |
 
+---
+
+## 7. Configuração e Segurança Firebase (`firebase-applet-config.json`)
+
+O ficheiro `firebase-applet-config.json` encontra-se versionado no repositório porque a `apiKey` do Firebase Web SDK **não é uma credencial secreta privada** — é um identificador público do projeto usado pelo navegador para comunicar com os serviços Firebase. A proteção efetiva dos dados é garantida pela autenticação Google (`email_verified == true`) e pelas regras de segurança em `firestore.rules`.
+
+Para endurecer o projeto antes de avançar para ambiente com clientes reais, devem ser aplicadas **duas camadas adicionais** na consola Google Cloud / Firebase:
+
+1. **Restrição da Chave API Web (Google Cloud Console → APIs & Services → Credentials)**:
+   - **Restrições de aplicação (HTTP referrers)**: limitar a `apiKey` exclusivamente aos domínios autorizados da aplicação:
+     - `https://ais-dev-gyjswe4dy2yt44qadh2cbt-683289732667.europe-west3.run.app/*`
+     - `https://ais-pre-gyjswe4dy2yt44qadh2cbt-683289732667.europe-west3.run.app/*`
+     - `http://localhost:3000/*` *(apenas durante desenvolvimento local)*
+     - Domínio final de produção (ex.: `https://app.paoemordem.cv/*`)
+   - **Restrições de API**: restringir a chave apenas às APIs estritamente usadas (`Identity Toolkit API`, `Token Service API`, `Cloud Firestore API` e `Firebase App Check API`).
+
+2. **Ativação do Firebase App Check (Firebase Console → App Check)**:
+   - Registar a aplicação web com **reCAPTCHA v3** (ou reCAPTCHA Enterprise) e ativar a imposição (*Enforce*) para **Cloud Firestore** e **Firebase Authentication**.
+   - Configurar a chave pública do site na variável de ambiente `VITE_FIREBASE_APPCHECK_SITE_KEY` (documentada em `.env.example`) ou no campo `recaptchaSiteKey` de `firebase-applet-config.json`.
+   - O ficheiro `src/lib/firebase.ts` já está preparado para inicializar `initializeAppCheck` automaticamente assim que a chave estiver definida, sem interromper o funcionamento em pré-visualização enquanto não for configurada.
+
+---
+
+## 8. Modelo de Negócio (Business Model Canvas)
+
+### Quem Paga, Preços, Custos e Alternativas
+
+- **Quem paga (Clientes B2B)**:
+  1. **Padarias artesanais e semi-industriais** em Cabo Verde (centros urbanos e ilhas como São Vicente, Santiago, Sal e Santo Antão) que fornecem diariamente mercearias, cafés, minimercados, hotéis e cantinas.
+  2. **Distribuidoras independentes de pão e pastelaria** que recolhem produção de terceiros e gerem múltiplas rotas e estafetas.
+- **Estrutura de Preços (Subscrição SaaS mensal em CVE)**:
+  - **Piloto / Arranque (30 dias)**: **0 CVE** (validação assistida com catálogo e rotas reais).
+  - **Plano Padaria Base**: **3.500 CVE / mês** — até 2 utilizadores e 2 rotas diárias (encomendas, mapa de produção, guias e conferência no cliente).
+  - **Plano Distribuição / Multi-Rota**: **7.500 CVE / mês** — até 8 utilizadores (escritório, padeiro, estafetas), rotas ilimitadas, histórico de divergências e exportação para contabilidade.
+  - **Plano Rede / Multi-Padaria**: **15.000+ CVE / mês** (sob consulta) — várias unidades produtivas, integração ERP/faturação certificada e suporte prioritário.
+  - **Taxa opcional de implementação/formação presencial**: **5.000 CVE** (pagamento único para carregamento de catálogo, rotas e formação da equipa na madrugada/entrega).
+- **Estrutura de Custos (Estimativa para operação inicial)**:
+  - **Infraestrutura Cloud (Firebase Blaze)**: ~0 a 2.500 CVE/mês para os primeiros 10–15 clientes (custo marginal muito baixo por padaria graças ao modelo *serverless* e cache local).
+  - **Suporte e Onboarding no Terreno**: deslocações locais, formação de padeiros/estafetas e acompanhamento via WhatsApp/telefone.
+  - **Desenvolvimento e Manutenção**: evolução para multi-utilizador (RBAC), faturação certificada e impressoras térmicas Bluetooth.
+  - **Comercial e Administrativo**: demonstrações presenciais, material impresso e encargos fiscais/legais.
+- **Alternativas Atuais (Concorrência) e Vantagem Competitiva**:
+  - **Cadernos de papel + WhatsApp**: baratos, mas geram erros de soma na produção da madrugada, perda de histórico de pedidos habituais e zero prova fiável de divergências na entrega.
+  - **Folhas de cálculo (Excel / Google Sheets)**: funcionam no escritório, mas são difíceis de usar no telemóvel do estafeta em rota e falham sem rede.
+  - **ERPs comerciais genéricos**: exigem licenças caras (20.000–60.000+ CVE/mês ou investimento inicial elevado), PC fixo e formação complexa, sem foco no fluxo rápido *Encomenda padrão → Mapa de Produção por turno → Conferência em rota offline*.
+  - **Diferencial do Pão em Ordem**: desenhado especificamente para a realidade cabo-verdiana (`CVE`, `dd/mm/aaaa`, rotas locais, funcionamento offline em zonas com cobertura fraca e curva de aprendizagem de minutos).
+
+### Business Model Canvas
+
+| Bloco | Descrição |
+| --- | --- |
+| **1. Segmentos de Clientes** | Padarias de média/pequena dimensão com vendas B2B a retalhistas; distribuidoras de pão por rota fixa/ocasional; cooperativas de panificação em Cabo Verde. |
+| **2. Proposta de Valor** | Controlo total do ciclo diário (*Encomenda → Produção → Guia → Entrega*) num único ecrã simples, reduzindo sobras/faltas na fornada da madrugada, eliminando papéis perdidos na rota e registando divergências com assinatura mesmo offline. |
+| **3. Canais** | Visitas diretas às padarias (Mindelo e Praia), demonstrações ao vivo em telemóvel, parcerias com associações empresariais/incubadoras e recomendação boca-a-boca entre clientes retalhistas. |
+| **4. Relação com Clientes** | Arranque assistido (*onboarding* presencial de 1 dia), suporte próximo via WhatsApp, evoluções guiadas pelo feedback real da padaria-piloto. |
+| **5. Fontes de Receita** | Subscrição mensal recorrente (3.500 a 15.000+ CVE/mês por padaria/distribuidora) + pacote opcional de implementação/formação inicial (5.000 CVE). |
+| **6. Recursos-Chave** | Plataforma web *mobile-first* com suporte offline (React + Firebase), domínio de regras de negócio testado, equipa técnica local e dados reais de operação em padaria. |
+| **7. Atividades-Chave** | Desenvolvimento de produto (RBAC e faturação pós-MVP), execução de pilotos no terreno, suporte operacional e melhoria contínua de usabilidade para estafetas. |
+| **8. Parcerias-Chave** | Padaria-piloto fundadora, fornecedores de farinha/equipamentos de panificação, câmaras de comércio/programas de empreendedorismo e contabilistas/fornecedores de software fiscal certificado em Cabo Verde. |
+| **9. Estrutura de Custos** | Alojamento cloud Firebase (custo variável reduzido), tempo de engenharia/suporte, deslocações comerciais locais e custos legais/fiscais de operação. |
+
+---
+
+
 
 
 
