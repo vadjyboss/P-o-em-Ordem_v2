@@ -382,7 +382,23 @@ Modal Conferência no Cliente:
 6. **Recuperação Local e Resiliência Offline (Etapa 5)**:
    - Emitir guia para uma nova encomenda de hoje, abrir **Conferir entrega**, alterar uma quantidade e fechar a modal sem concluir; reabrir e confirmar a recuperação do rascunho local (`localStorage`).
    - Com a modal aberta, ativar o modo `Offline` nas DevTools do navegador (verificar `Sem ligação` no cabeçalho), concluir a entrega e confirmar a mensagem de gravação local.
-   - Voltar a ligar a rede (`Online`), aguardar o estado `Sincronizado`, recarregar a página e confirmar a gravação no Firestore sem erros de permissão na consola.
+    - Voltar a ligar a rede (`Online`), aguardar o estado `Sincronizado`, recarregar a página e confirmar a gravação no Firestore sem erros de permissão na consola.
+
+### 4.1 Testes Automatizados da Lógica de Domínio (Vitest)
+
+Parte crítica da checklist E2E acima está coberta por testes unitários automatizados sobre as regras de negócio puras (`src/domain/__tests__/*.test.ts`), executáveis sem necessidade de emulador ou ligação à rede:
+
+```bash
+npm test          # Executa toda a suite uma vez (vitest run)
+npm run test:watch # Modo contínuo durante o desenvolvimento
+```
+
+| Ficheiro de Teste | Cenários E2E Cobertos |
+| --- | --- |
+| `src/domain/__tests__/orders.test.ts` | Cálculo de subtotais/totais em `CVE`, validação de 1–40 linhas, máquina de estados (`rascunho → confirmada → em_distribuicao → entregue`), bloqueio de edição após guia, atalhos *Repetir última encomenda* e *Carregar encomenda padrão* (precedência por dia da semana), filtros e geração de código `ENC-AAMMDD-NN`. |
+| `src/domain/__tests__/production.test.ts` | Agregação de múltiplas encomendas confirmadas por categoria e produto, exclusão automática de `rascunho`, separação por turno e recálculo ao filtrar por rota. |
+| `src/domain/__tests__/deliveryNotes.test.ts` | Numeração sequencial `GR-AAAA-NNNN`, bloqueio de emissão duplicada e validação do estado `confirmada` + aviso legal interno. |
+| `src/domain/__tests__/deliveries.test.ts` | Inicialização de `deliveredQty`, deteção de divergências, obrigatoriedade de `divergenceNote` e `receivedBy`, validação de quantidades negativas e limite de **100 KB** na assinatura PNG. |
 
 ---
 
@@ -401,3 +417,106 @@ Modal Conferência no Cliente:
 3. **Gestão de stock e matérias-primas**: cálculo automático de farinha/ingredientes a partir do mapa de produção e controlo de lotes.
 4. **Controlo financeiro e conta corrente**: registo de pagamentos na entrega, créditos por devolução e fecho de caixa por rota/estafeta.
 5. **Impressão térmica portátil (ESC/POS / Bluetooth)** e suporte PWA completo para instalação nos telemóveis dos estafetas.
+
+---
+
+## 6. Equipa e Licença
+
+### Licença
+Este projeto é distribuído sob a licença **MIT** (ver ficheiro [`LICENSE`](./LICENSE) na raiz do repositório).
+
+### Equipa
+> **Nota sobre o histórico de commits**: todos os commits deste repositório foram submetidos através de uma única conta de integração/submissão (`fradersonhenriqueslima@gmail.com`). O desenvolvimento foi, contudo, organizado com divisão clara de responsabilidades entre os membros da equipa:
+
+| Membro | Papel Principal | Contributos Concretos no Projeto |
+| --- | --- | --- |
+| **Fraderson Henriques Lima** | Arquitetura Full-Stack, Firebase & Domínio | Estrutura base React/TypeScript, modelo de dados Firestore, transações atómicas (`runTransaction` / `updateDoc`), regras de segurança (`firestore.rules`) e suíte de lógica de domínio (`src/domain/`). |
+| **[Nome do Membro 2]** | Gestão de Encomendas & Catálogos | Ecrãs e fluxos de Encomendas, Clientes e Produtos, atalhos de encomenda padrão/repetição e dados de demonstração (`seedData.ts`). |
+| **[Nome do Membro 3]** | Produção, Impressão A4 & Entregas Offline | Painel de Produção, layout de impressão A4 das Guias de Remessa, ecrã do estafeta com canvas de assinatura e persistência local offline (`localStorage` + cache Firestore). |
+| **[Nome do Membro 4]** | QA, Testes, Modelo de Negócio & Pitch | Validação E2E de ponta a ponta, testes automatizados com Vitest, estruturação do Business Model Canvas para o mercado cabo-verdiano e preparação do pitch. |
+
+*(Atualizar os nomes entre parênteses retos com os nomes completos dos colegas antes da entrega final ao júri.)*
+
+---
+
+## 7. Configuração e Segurança Firebase (`firebase-applet-config.json`)
+
+O ficheiro `firebase-applet-config.json` encontra-se versionado no repositório porque a `apiKey` do Firebase Web SDK **não é uma credencial secreta privada** — é um identificador público do projeto usado pelo navegador para comunicar com os serviços Firebase. A proteção efetiva dos dados é garantida pela autenticação Google (`email_verified == true`) e pelas regras de segurança em `firestore.rules`.
+
+Para endurecer o projeto antes de avançar para ambiente com clientes reais, devem ser aplicadas **duas camadas adicionais** na consola Google Cloud / Firebase:
+
+1. **Restrição da Chave API Web (Google Cloud Console → APIs & Services → Credentials)**:
+   - **Restrições de aplicação (HTTP referrers)**: limitar a `apiKey` exclusivamente aos domínios autorizados da aplicação:
+     - `https://ais-dev-gyjswe4dy2yt44qadh2cbt-683289732667.europe-west3.run.app/*`
+     - `https://ais-pre-gyjswe4dy2yt44qadh2cbt-683289732667.europe-west3.run.app/*`
+     - `http://localhost:3000/*` *(apenas durante desenvolvimento local)*
+     - Domínio final de produção (ex.: `https://app.paoemordem.cv/*`)
+   - **Restrições de API**: restringir a chave apenas às APIs estritamente usadas (`Identity Toolkit API`, `Token Service API`, `Cloud Firestore API` e `Firebase App Check API`).
+
+2. **Ativação do Firebase App Check (Firebase Console → App Check)**:
+   - Registar a aplicação web com **reCAPTCHA v3** (ou reCAPTCHA Enterprise) e ativar a imposição (*Enforce*) para **Cloud Firestore** e **Firebase Authentication**.
+   - Configurar a chave pública do site na variável de ambiente `VITE_FIREBASE_APPCHECK_SITE_KEY` (documentada em `.env.example`) ou no campo `recaptchaSiteKey` de `firebase-applet-config.json`.
+   - O ficheiro `src/lib/firebase.ts` já está preparado para inicializar `initializeAppCheck` automaticamente assim que a chave estiver definida, sem interromper o funcionamento em pré-visualização enquanto não for configurada.
+
+---
+
+## 8. Modelo de Negócio (Business Model Canvas)
+
+### Quem Paga, Preços, Custos e Alternativas
+
+- **Quem paga (Clientes B2B)**:
+  1. **Padarias artesanais e semi-industriais** em Cabo Verde (centros urbanos e ilhas como São Vicente, Santiago, Sal e Santo Antão) que fornecem diariamente mercearias, cafés, minimercados, hotéis e cantinas.
+  2. **Distribuidoras independentes de pão e pastelaria** que recolhem produção de terceiros e gerem múltiplas rotas e estafetas.
+- **Estrutura de Preços (Subscrição SaaS mensal em CVE)**:
+  - **Piloto / Arranque (30 dias)**: **0 CVE** (validação assistida com catálogo e rotas reais).
+  - **Plano Padaria Base**: **3.500 CVE / mês** — até 2 utilizadores e 2 rotas diárias (encomendas, mapa de produção, guias e conferência no cliente).
+  - **Plano Distribuição / Multi-Rota**: **7.500 CVE / mês** — até 8 utilizadores (escritório, padeiro, estafetas), rotas ilimitadas, histórico de divergências e exportação para contabilidade.
+  - **Plano Rede / Multi-Padaria**: **15.000+ CVE / mês** (sob consulta) — várias unidades produtivas, integração ERP/faturação certificada e suporte prioritário.
+  - **Taxa opcional de implementação/formação presencial**: **5.000 CVE** (pagamento único para carregamento de catálogo, rotas e formação da equipa na madrugada/entrega).
+- **Estrutura de Custos (Estimativa para operação inicial)**:
+  - **Infraestrutura Cloud (Firebase Blaze)**: ~0 a 2.500 CVE/mês para os primeiros 10–15 clientes (custo marginal muito baixo por padaria graças ao modelo *serverless* e cache local).
+  - **Suporte e Onboarding no Terreno**: deslocações locais, formação de padeiros/estafetas e acompanhamento via WhatsApp/telefone.
+  - **Desenvolvimento e Manutenção**: evolução para multi-utilizador (RBAC), faturação certificada e impressoras térmicas Bluetooth.
+  - **Comercial e Administrativo**: demonstrações presenciais, material impresso e encargos fiscais/legais.
+- **Alternativas Atuais (Concorrência) e Vantagem Competitiva**:
+  - **Cadernos de papel + WhatsApp**: baratos, mas geram erros de soma na produção da madrugada, perda de histórico de pedidos habituais e zero prova fiável de divergências na entrega.
+  - **Folhas de cálculo (Excel / Google Sheets)**: funcionam no escritório, mas são difíceis de usar no telemóvel do estafeta em rota e falham sem rede.
+  - **ERPs comerciais genéricos**: exigem licenças caras (20.000–60.000+ CVE/mês ou investimento inicial elevado), PC fixo e formação complexa, sem foco no fluxo rápido *Encomenda padrão → Mapa de Produção por turno → Conferência em rota offline*.
+  - **Diferencial do Pão em Ordem**: desenhado especificamente para a realidade cabo-verdiana (`CVE`, `dd/mm/aaaa`, rotas locais, funcionamento offline em zonas com cobertura fraca e curva de aprendizagem de minutos).
+
+### Business Model Canvas
+
+| Bloco | Descrição |
+| --- | --- |
+| **1. Segmentos de Clientes** | Padarias de média/pequena dimensão com vendas B2B a retalhistas; distribuidoras de pão por rota fixa/ocasional; cooperativas de panificação em Cabo Verde. |
+| **2. Proposta de Valor** | Controlo total do ciclo diário (*Encomenda → Produção → Guia → Entrega*) num único ecrã simples, reduzindo sobras/faltas na fornada da madrugada, eliminando papéis perdidos na rota e registando divergências com assinatura mesmo offline. |
+| **3. Canais** | Visitas diretas às padarias (Mindelo e Praia), demonstrações ao vivo em telemóvel, parcerias com associações empresariais/incubadoras e recomendação boca-a-boca entre clientes retalhistas. |
+| **4. Relação com Clientes** | Arranque assistido (*onboarding* presencial de 1 dia), suporte próximo via WhatsApp, evoluções guiadas pelo feedback real da padaria-piloto. |
+| **5. Fontes de Receita** | Subscrição mensal recorrente (3.500 a 15.000+ CVE/mês por padaria/distribuidora) + pacote opcional de implementação/formação inicial (5.000 CVE). |
+| **6. Recursos-Chave** | Plataforma web *mobile-first* com suporte offline (React + Firebase), domínio de regras de negócio testado, equipa técnica local e dados reais de operação em padaria. |
+| **7. Atividades-Chave** | Desenvolvimento de produto (RBAC e faturação pós-MVP), execução de pilotos no terreno, suporte operacional e melhoria contínua de usabilidade para estafetas. |
+| **8. Parcerias-Chave** | Padaria-piloto fundadora, fornecedores de farinha/equipamentos de panificação, câmaras de comércio/programas de empreendedorismo e contabilistas/fornecedores de software fiscal certificado em Cabo Verde. |
+| **9. Estrutura de Custos** | Alojamento cloud Firebase (custo variável reduzido), tempo de engenharia/suporte, deslocações comerciais locais e custos legais/fiscais de operação. |
+
+---
+
+## 9. Pitch e Pedido ao Júri
+
+### Pitch Executivo
+Todos os dias antes do amanhecer, dezenas de padarias em Cabo Verde calculam à mão, em cadernos e mensagens soltas, quantas carcaças, pães de forma e pastelaria têm de produzir e entregar em dezenas de pontos de venda. Um erro na soma significa pão a menos para o cliente ou desperdício no fim do dia — e na rua, sem internet estável, o estafeta não tem forma simples de registar devoluções ou faltas com prova assinada.
+
+O **Pão em Ordem** resolve este ciclo completo em 4 passos simples no telemóvel ou computador: o cliente habitual carrega a encomenda em dois cliques, a produção recebe o mapa exato por turno e categoria, a expedição emite a guia de remessa em A4 com numeração sequencial e o estafeta confere a entrega no cliente — mesmo sem ligação à internet — registando divergências e assinatura.
+
+### Pedido Concreto ao Júri
+Para validar o impacto real fora da sala de formação e evoluir o MVP para produto comercial, pedimos ao júri **um único apoio concreto**:
+
+> **Facilitar a ligação a 1 padaria-piloto (ou distribuidora de pão) em Cabo Verde** — idealmente com **5 a 20 clientes B2B fixos** e **1 a 3 rotas diárias** — disponível para testar o **Pão em Ordem gratuitamente durante 4 semanas**.
+
+**O que entregamos em troca durante as 4 semanas de piloto**:
+1. Configuração completa do catálogo real, clientes fixos/ocasionais e rotas da padaria em menos de 48 horas.
+2. Acompanhamento semanal junto do responsável de produção e dos estafetas para recolha de métricas objetivas:
+   - Tempo poupado na consolidação da produção diária (meta: **< 5 minutos/turno**);
+   - Redução de erros de contagem/divergências não justificadas (meta: **100% das divergências registadas com motivo**);
+   - Taxa de utilização diária pelos estafetas em rota (meta: **>= 85% das entregas conferidas na app**).
+3. Relatório final de resultados para o júri e priorização das funcionalidades pós-MVP (multi-utilizador RBAC e integração com faturação certificada) a partir de necessidades reais do terreno.
+
